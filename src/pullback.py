@@ -13,11 +13,11 @@ Saved Outputs: None. This module writes no files.
 
 How the code works: resid_final_basis returns, for every model, an orthonormal basis of the span of the centered
 unembedding columns, and window_basis returns an orthonormal basis of the span of the g_i. With full=True the columns
-of all V + 1 vocabulary entries are used, which include the column of the BOS token, and the subspace has V
-dimensions. With full=False only the columns of the V process symbols are used, and the subspace has V − 1 dimensions.
-project returns the component of an activation inside a subspace. kl returns, per model, the KL divergence from the
-output of the first set of logits to the output of the second, over the V + 1 vocabulary entries and averaged over
-contexts and token positions.
+of all d_vocab vocabulary entries are used, which include the column of the BOS token, and the subspace has d_vocab −
+1 dimensions. With full=False only the columns of the observable symbols are used, and the subspace has one dimension
+fewer than their number. project returns the component of an activation inside a subspace. kl returns, per model, the
+KL divergence from the output of the first set of logits to the output of the second, over the vocabulary entries of
+the logits it is given and averaged over contexts and token positions.
 """
 import torch
 

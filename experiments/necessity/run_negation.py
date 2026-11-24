@@ -12,8 +12,8 @@ Experiment: For every model of a group and each of the 10 evaluation contexts, t
 every token position into its component in the derived causal subspace and its orthogonal component. One of the two is
 multiplied by −1 and the forward pass continues. The causal subspace is the orthogonal complement of the all-ones
 vector at the logits, the span of the centered unembedding columns at resid_final, and the span of the g_i of Equation
-(3) at resid_post. The subspaces are built from all V + 1 columns of the unembedding, which include the column of the
-BOS token.
+(3) at resid_post. The subspaces are built from all d_vocab columns of the unembedding, which include the column of
+the BOS token.
 
 Saved Outputs: negation_v<d_vocab>_<L>l_h<H>.npz in the output folder, with tags (one per model) and, per model, the
 KL divergence from the unedited output to the edited output, averaged over contexts and token positions, under the
@@ -27,7 +27,8 @@ function at its hook. At the logits the causal component is the centered logit v
 logits and the negation of the orthogonal component is logits − 2·mean. At resid_final and resid_post the causal
 component is the projection onto the subspace. Negation keeps the length of the activation, so the final RMSNorm
 rescales the edited resid_post exactly as it rescaled the original. Usage: python
-experiments/necessity/run_negation.py <d_vocab> <n_layers> <n_heads> [ckpt_dir] [out_dir], where d_vocab is V + 1.
+experiments/necessity/run_negation.py <d_vocab> <n_layers> <n_heads> [ckpt_dir] [out_dir], where d_vocab is the
+vocabulary size (the observable symbols and the BOS token).
 """
 import os
 import sys

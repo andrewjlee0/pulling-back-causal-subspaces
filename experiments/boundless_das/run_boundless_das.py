@@ -9,19 +9,19 @@ derived subspace", and at resid_post, in freely trained models, "Boundless DAS r
 largest-principal-angle cosine of 0.96), but also learns a median of two additional directions per model".
 Interchanging the additional directions "changes the output by a median of 6.5 × 10^−3 nats in freely trained models",
 and after rescaling the orthogonal component to restore the original value of rms(h_post), "The output change falls to
-∼10^−11 nats".
+∼10^−10 nats".
 
-Experiment: For every model, 4,000 token positions are drawn from the first 127 positions of the 10 evaluation
-contexts, and their resid_post activations, and the resid_final activations computed from them, are the data. At each
-of the two hooks Boundless DAS learns an orthonormal frame of up to eight directions and a boundary that sets how many
-of them are used. It is trained for 500 steps to minimize the interchange KL divergence: the coordinates of a base
-activation along the used directions are replaced by those of a source activation, and the output should equal the
-source's output over the V process symbols. A penalty of 3e-5 per used direction is added. After training, a used
-direction is removed when its removal raises the interchange KL divergence by less than 2e-5. The learned frame is
-then compared with the derived subspace, which is built from the unembedding columns of the V process symbols. The
-additional directions are the part of the learned frame outside the derived subspace. Their effect is measured by
-interchanging only them, once as they are and once with the component orthogonal to the derived subspace rescaled so
-that the activation keeps the base's length.
+Experiment: For every model, the data are the resid_post activations at the first 127 positions of the 10 evaluation
+contexts (1,270 token positions), and the resid_final activations computed from them. At each of the two hooks
+Boundless DAS learns an orthonormal frame of up to eight directions and a boundary that sets how many of them are
+used. It is trained for 10,000 steps to minimize the interchange KL divergence: the coordinates of a base activation
+along the used directions are replaced by those of a source activation, and the output should equal the source's
+output over the observable symbols. A penalty of 3e-5 per used direction is added. After training, a used direction is
+removed when its removal raises the interchange KL divergence by less than 2e-5. The learned frame is then compared
+with the derived subspace, which is built from the unembedding columns of the observable symbols. The additional
+directions are the part of the learned frame outside the derived subspace. Their effect is measured by interchanging
+only them, once as they are and once with the component orthogonal to the derived subspace rescaled so that the
+activation keeps the base's length.
 
 Saved Outputs: boundless_das_v<d_vocab>_<L>l_h<H>.npz in the output folder, with tags and, per model and for each site
 in post and final, <site>_bdim (the number of learned directions), <site>_kl_bdas and <site>_kl_derived (the
@@ -37,9 +37,9 @@ How the code works: The frame is the QR factor of a learned matrix, and the boun
 over the ordered directions whose temperature is annealed from 1 to 0.05. swap_kl estimates an interchange KL
 divergence from random pairs of base and source activations. The additional directions of a model are the left
 singular vectors, with singular value above 0.3, of the learned frame minus its projection onto the derived subspace.
-The random draws of this script are not seeded, so its numbers vary slightly between runs. BDAS_ITERS sets the number
-of training steps. Usage: python experiments/boundless_das/run_boundless_das.py <d_vocab> <n_layers> <n_heads>
-[ckpt_dir] [out_dir], where d_vocab is V + 1.
+The random seed is fixed. BDAS_ITERS sets the number of training steps. Usage: python
+experiments/boundless_das/run_boundless_das.py <d_vocab> <n_layers> <n_heads> [ckpt_dir] [out_dir], where d_vocab is
+the vocabulary size (the observable symbols and the BOS token).
 """
 import os
 import sys
@@ -51,9 +51,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from src import pullback as PB
 from src.evaluation import context_tokens, load_group
 
-# Training steps, pairs per step, sampled token positions, the largest number of directions, and the penalty per
-# direction.
-ITERS = int(__import__("os").environ.get("BDAS_ITERS", 500))
+# Training steps, pairs per step, the largest number of token positions, the largest number of directions, and the
+# penalty per direction.
+ITERS = int(__import__("os").environ.get("BDAS_ITERS", 10000))
 BS = 256
 NSUB = 4000
 KMAX = 8
@@ -67,7 +67,10 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
     stack, tags, _ = load_group(d_vocab, n_layers, n_heads, ckpt_dir, dev)
     tokens = context_tokens(tags, V, dev)
     Mn = stack.M
-    # The data: resid_post at 4,000 sampled token positions, and resid_final computed from it.
+    # The random seed of the frame's initial values and of the pairs of base and source activations.
+    torch.manual_seed(0)
+    # The data: resid_post at the first 127 positions of every context, and resid_final computed from it. NSUB is
+    # larger than the number of these positions, so all of them are used.
     rec = {}
     def cap_post(x):
         rec["post"] = x
@@ -89,7 +92,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
     Qd = {"post": PB.window_basis(cparams, V=V, full=False).to(dev).float(),
           "final": PB.resid_final_basis(cparams, V=V, full=False).to(dev).float()}
 
-    # The model's log-probabilities over the V process symbols, as a function of the activation at a hook.
+    # The model's log-probabilities over the observable symbols, as a function of the activation at a hook.
     def make_readout(site):
         if site == "post":
             def ro(h):

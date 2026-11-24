@@ -11,9 +11,11 @@ Experiment: This module runs no experiment. The training script takes each model
 
 Saved Outputs: None. This module writes no files.
 
-How the code works: make_model builds a TransformerLens HookedTransformer with these settings. The vocabulary has V +
-1 entries, which are the V symbols of the process and one BOS token with index V, and every sequence is the BOS token
-followed by 127 symbols. load_checkpoint loads the weights of one trained model into this architecture.
+How the code works: make_model builds a TransformerLens HookedTransformer with these settings. The vocabulary has
+d_vocab entries, which are the observable symbols of the process and one BOS token with the last index, and every
+sequence is the BOS token followed by 127 symbols. d_vocab is the vocabulary size that the paper calls V. The variable
+V of the code is the number of observable symbols, which the paper calls |X|, so d_vocab is V + 1 in the code's
+notation. load_checkpoint loads the weights of one trained model into this architecture.
 """
 import torch
 from transformer_lens import HookedTransformer, HookedTransformerConfig
@@ -36,7 +38,7 @@ def make_model(n_layers, V, n_heads=4, seed=0, device="cpu"):
 
 def load_checkpoint(path, n_layers, V, n_heads=4, device="cpu"):
     m = make_model(n_layers, V, n_heads=n_heads, device=device)
-    sd = torch.load(path, map_location=device, weights_only=False)
+    sd = torch.load(path, map_location=device, weights_only=True)
     sd = {k: v for k, v in sd.items() if not k.endswith("attn.mask") and "IGNORE" not in k}
     m.load_state_dict(sd, strict=False)
     m.eval()

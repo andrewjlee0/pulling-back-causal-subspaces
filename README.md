@@ -67,10 +67,11 @@ The repository has seven directories.
 
 All experiments share the following experimental design:
 
-1. A model is a transformer trained on sequences from one of the 22 processes. Its tag is `<process>_<L>l_h<H>_s<seed>`. The models with the same vocabulary size, number of layers, and number of heads form a group, which a script loads and runs together. A script takes `d_vocab` (the V process symbols and the BOS token), the number of layers, and the number of heads.
+1. A model is a transformer trained on sequences from one of the 22 processes. Its tag is `<process>_<L>l_h<H>_s<seed>`. The models with the same vocabulary size, number of layers, and number of heads form a group, which a script loads and runs together. A script takes `d_vocab`, the number of layers, and the number of heads. `d_vocab` is the vocabulary size that the paper calls V, which counts the observable symbols and the BOS token. In the code, the variable `V` is the number of observable symbols, which the paper calls |𝒳|.
 2. Every model exists in a free and a pinned variant. Results are saved per variant, in `results/<experiment>/free/` and `results/<experiment>/pinned/`.
 3. Every experiment runs on the same 10 evaluation contexts per process. A context is the BOS token followed by 127 symbols.
 4. An intervention replaces the activation at one hook at every token position, and the forward pass continues. Its effect is the KL divergence between the model's output before and after, averaged over the contexts and the token positions.
+5. Every experiment computes attention with the exact kernel of PyTorch, which `src/evaluation.py` selects. On some builds of PyTorch the fused attention kernels are inaccurate on the GPU for the one-head models.
 
 We describe each experiment file below. All files save results in `results/`.
 
@@ -96,14 +97,14 @@ Are the derived causal subspaces necessary for the model's behavior, and suffici
 - **Filename.** `experiments/necessity/run_loss.py`
 - **Explanation.** Compute each model's next-token loss on the evaluation contexts.
 - **Saved Outputs.** `loss/<variant>/loss_v<d_vocab>_<L>l_h<H>.npz`
-- **Corresponding Numbers.** The average per-token loss of 0.78 nats.
+- **Corresponding Numbers.** None. The paper does not report this number. The average loss per token, 0.78 nats, is a reference value for the size of the KL divergences.
 
 #### The estimated causal subspace of `mlp_in` and its negation
 
 - **Filename.** `experiments/necessity/run_mlp_in_negation.py`
-- **Explanation.** Estimate the causal subspace of `mlp_in` as the span of the top k99 eigenvectors of the sensitivity matrix. Negate the component in it. As the comparison, move the activation against the direction of its orthogonal component by the same distance.
+- **Explanation.** Estimate the causal subspace of `mlp_in` as the span of the top k99 eigenvectors of the sensitivity matrix. Negate the component in it, negate the orthogonal component, or negate the orthogonal component at 30% of its size.
 - **Saved Outputs.** `mlp_in_negation/<variant>/mlp_in_negation_v<d_vocab>_<L>l_h<H>.npz`
-- **Corresponding Numbers.** The KL of 2.1 nats and of 0.041 nats in Section 3 and Appendix C, and the range of k99 in Appendix C.
+- **Corresponding Numbers.** The KL of 0.02 and 2.2 nats in all but 166 pinned models, the KL of 3.9 and 0.03 nats in those 166 models, and the range of k99, in Section 3 and Appendix C.
 
 #### Sufficiency at `resid_final` and `resid_post`
 
@@ -128,9 +129,9 @@ Do trained models use the freedoms that the derivation leaves open, and does Bou
 #### Gauge usage
 
 - **Filename.** `experiments/gauge/run_gauge_usage.py`
-- **Explanation.** Compute the singular-value ratio κ(G) of each model's readout and the variance of log rms(`resid_post`) over token positions.
+- **Explanation.** Compute the singular-value ratio κ(G) of each model's readout, the variance of log rms(`resid_post`) over token positions, and the rank of the centered unembedding matrix.
 - **Saved Outputs.** `gauge_usage/<variant>/gauge_usage_v<d_vocab>_<L>l_h<H>.npz`
-- **Corresponding Numbers.** The ratio of 1.25 and the variance of 0.08 for free models, and 1.000 and about 10⁻⁵ for pinned models.
+- **Corresponding Numbers.** The ratio of 1.25 and the variance of 0.08 for free models, 1.000 and about 10⁻⁵ for pinned models, and the rank of Appendix B.
 
 #### The model coordinates of Figure 2
 
@@ -144,14 +145,14 @@ Do trained models use the freedoms that the derivation leaves open, and does Bou
 - **Filename.** `experiments/boundless_das/run_boundless_das.py`
 - **Explanation.** Learn a subspace and its dimensionality with Boundless DAS at `resid_final` and `resid_post`, compare it with the derived subspace, and interchange only the additional directions, with and without restoring the length of the orthogonal component.
 - **Saved Outputs.** `boundless_das/<variant>/boundless_das_v<d_vocab>_<L>l_h<H>.npz`
-- **Corresponding Numbers.** The cosines of 0.98 and 0.96, the numbers of additional directions, and the KL of 6.5 × 10⁻³ nats and of about 10⁻¹¹ nats.
+- **Corresponding Numbers.** The cosines of 0.98 and 0.96, the numbers of additional directions, the KL of 6.5 × 10⁻³ nats and of about 10⁻¹⁰ nats, and the effect in pinned models.
 
 #### Rescaling the orthogonal component of `resid_post`
 
 - **Filename.** `experiments/boundless_das/run_length_rescaling.py`
-- **Explanation.** Multiply the orthogonal component of `resid_post` by three and keep its direction.
+- **Explanation.** Multiply the orthogonal component of `resid_post` by three and keep its direction. The subspace and the KL divergence are restricted to the observable symbols, as in the comparison with Boundless DAS.
 - **Saved Outputs.** `length_rescaling/<variant>/length_rescaling_v<d_vocab>_<L>l_h<H>.npz`
-- **Corresponding Numbers.** The median KL of 3.3 × 10⁻² nats.
+- **Corresponding Numbers.** The median KL of 4.8 × 10⁻² nats.
 
 ## Figures
 

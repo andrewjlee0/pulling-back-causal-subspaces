@@ -7,7 +7,7 @@ component that produces the target and substitute it into the activation, rescal
 resid_post to preserve the overall length", and "Across all models, the average KL between the target output and the
 model's output after the substitution is ∼10^−10 nats at both resid_final and resid_post."
 
-Experiment: At every token position of the 10 evaluation contexts a target distribution over the V process symbols is
+Experiment: At every token position of the 10 evaluation contexts a target distribution over the observable symbols is
 drawn from a flat Dirichlet distribution, 0.01 is added to every probability, and the result is renormalized. The same
 targets are used for every model, and the probability of the BOS token is kept at each model's own value. At
 resid_final the causal component is replaced by the solution of Equation (2) for the target's centered logits. At
@@ -20,14 +20,15 @@ divergence from the target to the model's output after the substitution at resid
 resid_post, where the target is the scaled-down one wherever scaling was needed), and reach_temp_frac (the fraction of
 token positions whose target was scaled down). The KL divergences are averaged over contexts and token positions.
 
-How the code works: The causal subspaces are built from all V + 1 columns of the unembedding (src/pullback.py). The
+How the code works: The causal subspaces are built from all d_vocab columns of the unembedding (src/pullback.py). The
 target's centered logits, minus the centered unembedding bias, are what the causal component must produce. At
 resid_final the pseudoinverse of the map from subspace coordinates to centered logits gives the correction to the
 causal component. At resid_post the same pseudoinverse, for the g_i, gives the coordinates u of the required causal
 component per unit of rms(h_post). The causal component is set to rms(h_post) times the scaling factor times u, the
-orthogonal component is rescaled so that the length is unchanged, and the output that Equation (3) assigns to this
-activation, which is the target or its scaled-down version, is compared with the model's output. Usage: python
-experiments/sufficiency/run_steering.py <d_vocab> <n_layers> <n_heads> [ckpt_dir] [out_dir], where d_vocab is V + 1.
+orthogonal component is rescaled so that the length is unchanged, and the model's output is compared with the target,
+or with its scaled-down version where scaling was needed. Usage: python experiments/sufficiency/run_steering.py
+<d_vocab> <n_layers> <n_heads> [ckpt_dir] [out_dir], where d_vocab is the vocabulary size (the observable symbols and
+the BOS token).
 """
 import os
 import sys
@@ -59,8 +60,9 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
     with torch.no_grad():
         clean = stack.forward(tokens)
 
-        # The targets: flat Dirichlet draws over the V process symbols with 0.01 added, shared across models, with the
-        # BOS probability of each model kept. tstar holds the centered logits that the causal component must produce.
+        # The targets: flat Dirichlet draws over the observable symbols with 0.01 added, shared across models, with
+        # the BOS probability of each model kept. tstar holds the centered logits that the causal component must
+        # produce.
         gt = torch.Generator(device="cpu").manual_seed(123)
         B_, P_ = tokens.shape[1], tokens.shape[2]
         e = -torch.rand((B_, P_, V), generator=gt).log()
@@ -109,9 +111,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
             pn2 = pprime.pow(2).sum(-1, keepdim=True)
             qscale = ((xn.pow(2) - pn2).clamp_min(0).sqrt() / cn)
             xprime = pprime + qscale * comp
-            s2 = xprime.pow(2).mean(-1, keepdim=True) + 1e-5
-            cpred = torch.einsum("mbpd,mdv->mbpv", xprime, G) / s2.sqrt()
-            reach_pred[0] = (cpred - cpred.mean(-1, keepdim=True) + bUc).log_softmax(-1)
+            reach_pred[0] = (temp * tstar + bUc).log_softmax(-1)
             return xprime
         out = stack.forward(tokens, edits={"resid_post": reach_post})
         results["reach_post_kl"] = PB.kl(reach_pred[0], out).cpu().numpy()

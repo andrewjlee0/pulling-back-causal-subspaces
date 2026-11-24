@@ -4,21 +4,23 @@ derived causal subspaces.
 Paper section: Appendix H (Gauge usage) with Figure 2.
 
 Claim: In the words of the caption of Figure 2, "To the right, we show the gauges realized in the derived causal
-subspaces (2D for this dataset) by a free and a pinned model with four layers and four heads."
+subspaces (restricted to the observable symbols, and thus 2D for this dataset) by a free and a pinned model with four
+layers and four heads."
 
 Experiment: For every model of a group, the logits, resid_final, and resid_post of the final layer are recorded at
 every token position of the 10 evaluation contexts. resid_final and resid_post are expressed in orthonormal bases of
-their derived causal subspaces, built from the unembedding columns of the V process symbols, so the coordinates have V
-− 1 dimensions.
+their derived causal subspaces, built from the unembedding columns of the observable symbols, so the number of
+coordinates is one fewer than the number of observable symbols.
 
 Saved Outputs: gauge_geometry_v<d_vocab>_<L>l_h<H>.npz in the output folder, with tags, coords_fin2 and coords_post2
-(the coordinates of resid_final and resid_post, of shape [models, 10, 128, V − 1]), and logits (of shape [models, 10,
-128, V + 1]).
+(the coordinates of resid_final and resid_post, of shape [models, 10, 128, d_vocab − 2]), and logits (of shape
+[models, 10, 128, d_vocab]).
 
 How the code works: The script builds the two bases (src/pullback.py with full=False), records resid_post and
 resid_final in one forward pass, and projects them onto the bases. Figure 2 uses the group with d_vocab 4, four
 layers, and four heads, which holds the models of the nonergodic_c2a06 process. Usage: python
-experiments/gauge/run_gauge_geometry.py <d_vocab> <n_layers> <n_heads> [ckpt_dir] [out_dir], where d_vocab is V + 1.
+experiments/gauge/run_gauge_geometry.py <d_vocab> <n_layers> <n_heads> [ckpt_dir] [out_dir], where d_vocab is the
+vocabulary size (the observable symbols and the BOS token).
 """
 import os
 import sys
@@ -39,7 +41,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
     tokens = context_tokens(tags, V, dev)
     print(f"group v{d_vocab} {n_layers}l h{n_heads}: {stack.M} models on {dev}", flush=True)
 
-    # Orthonormal bases of the derived subspaces of resid_post and resid_final, from the columns of the V process
+    # Orthonormal bases of the derived subspaces of resid_post and resid_final, from the columns of the observable
     # symbols.
     Qpost2 = PB.window_basis(stack.params, V=V, full=False)
     Qfin2 = PB.resid_final_basis(stack.params, V=V, full=False)

@@ -4,27 +4,29 @@ and within random directions orthogonal to it.
 Paper section: Appendix G (Causal sufficiency at mlp_in), referenced from Section 3 (Causal necessity and
 sufficiency).
 
-Claim: In the paper's words, "In free models, the median KL across token positions is 6.4 × 10^−4 nats within the
-estimated subspace and 4.6 × 10^−2 nats within the control directions", and "In pinned models, the median KL is 1.1 ×
+Claim: In the paper's words, "In free models, the median KL across token positions is 4.5 × 10^−4 nats within the
+estimated subspace and 4.5 × 10^−2 nats within the control directions", and "In pinned models, the median KL is 1.1 ×
 10^−7 nats, and the KL remains above 10^−3 nats at 4% of positions."
 
-Experiment: The targets start as the targets of the resid_post sufficiency test: flat Dirichlet draws over the V
-process symbols with 0.01 added, the BOS probability of each model kept, and the centered logits scaled down where
-resid_post could not produce them. Three minimizations of the KL divergence from the target to the model's output then
-run with Adam from a zero perturbation of mlp_in, each over a different set of directions. The first, full, uses all
-directions of mlp_in, and the output it reaches replaces the target, so that every target can be produced from mlp_in.
-The second, sub, uses only the k99 directions of the estimated causal subspace. The third, ctrl, uses the same number
-of random directions orthogonal to that subspace. A minimization stops when the KL divergence, averaged over all token
-positions of all models of the group, improves by less than 0.1 percent over 200 steps, or after 16,000 steps. At
-every step the perturbed activation is rescaled so that, divided entrywise by the weight of the MLP's RMSNorm, it has
-the length of the original activation.
+Experiment: The targets start as the targets of the resid_post sufficiency test: flat Dirichlet draws over the
+observable symbols with 0.01 added, the BOS probability of each model kept, and the centered logits scaled down where
+their causal component would exceed 95 percent of the length of resid_post (footnote 3 of the paper). Three
+minimizations of the KL divergence from the target to the model's output then run with Adam from a zero perturbation
+of mlp_in, each over a different set of directions. The first, full, uses all directions of mlp_in, and the output it
+reaches replaces the target, so that every target can be produced from mlp_in. The second, sub, uses only the k99
+directions of the estimated causal subspace. The third, ctrl, uses the same number of random directions orthogonal to
+that subspace. A minimization stops when the KL divergence, averaged over all token positions of all models of the
+group, improves by less than 0.1 percent over 200 steps, or after 16,000 steps. At every step the perturbed activation
+is rescaled so that, divided entrywise by the weight of the MLP's RMSNorm, it has the length of the original
+activation.
 
 Saved Outputs: mlp_in_sufficiency_v<d_vocab>_<L>l_h<H>.npz in the output folder, with tags, k99 and k_ctrl (the
 numbers of subspace and control directions per model), temp (the factor by which each target's centered logits were
 scaled down, per model and token position), kl_full_dirichlet (the KL divergence from the Dirichlet target to the
 output reached over all directions), base_kl (the KL divergence from the final target to the unedited output),
 kl_full, kl_sub, and kl_ctrl (the KL divergence from the final target to the output after each minimization, per model
-and token position), polish_steps_full, polish_steps_sub, and polish_steps_ctrl (the number of Adam steps taken), and
+and token position), polish_steps_full, polish_steps_sub, and polish_steps_ctrl (the number of Adam steps taken),
+trace_full, trace_sub, and trace_ctrl (the mean KL divergence at the start and after every window of 200 steps), and
 the per-model means and medians full_kl_mean, full_kl_median, sub_kl_mean, sub_kl_median, ctrl_kl_mean,
 ctrl_kl_median, base_kl_mean, and base_kl_median.
 
@@ -35,7 +37,7 @@ positions of each context. The control directions are random directions made ort
 drawn with a fixed seed. polish runs Adam with learning rate 0.02 in windows of 200 steps and stops on the criterion
 above. The settings SUFF_POLISH_MAX, SUFF_POLISH_WIN, SUFF_TOL, and SUFF_POLISH_LR can be set as environment
 variables. Usage: python experiments/sufficiency/run_mlp_in_sufficiency.py <d_vocab> <n_layers> <n_heads> <ckpt_dir>
-<out_dir>, where d_vocab is V + 1.
+<out_dir>, where d_vocab is the vocabulary size (the observable symbols and the BOS token).
 """
 import os
 import sys
@@ -118,16 +120,18 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
     assert identity_err < 1e-2, f"readout mismatch {identity_err}"
 
     with torch.no_grad():
-        # The sensitivity matrix and its eigenvectors, sorted from the largest eigenvalue to the smallest.
+        # The sensitivity matrix of Equation (7), with the vectors v_i divided by rms(h_post), and its eigenvectors,
+        # sorted from the largest eigenvalue to the smallest.
         Ucen = WU - WU.mean(-1, keepdim=True)
         G = gam_f[:, :, None] * Ucen
         C = torch.einsum("mfd,mdv->mfv", W_out, G)
         z = torch.einsum("mnd,mdf->mnf", X, W_in) + b_in[:, None, :]
         sp = torch.distributions.Normal(0, 1).cdf(z) + z * torch.exp(
             torch.distributions.Normal(0, 1).log_prob(z))
+        r = resid_post(X).pow(2).mean(-1, keepdim=True).add(1e-5).sqrt()
         Ms = torch.zeros(Mn, d_model, d_model, device=dev)
         for v in range(C.shape[-1]):
-            Dv = torch.einsum("mdf,mnf->mnd", W_in, sp * C[:, None, :, v])
+            Dv = torch.einsum("mdf,mnf->mnd", W_in, sp * C[:, None, :, v]) / r
             Ms += torch.einsum("mnd,mne->mde", Dv, Dv) / N
         evals, evecs = torch.linalg.eigh(Ms.cpu())
         evals = evals.flip(-1); evecs = evecs.flip(-1)
@@ -244,6 +248,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
 
         a = kl_p.cpu().numpy()
         res[f"kl_{name}"] = a
+        res[f"trace_{name}"] = trace
         res[f"polish_steps_{name}"] = np.full(Mn, float(steps))
         res[f"{name}_kl_mean"] = a.mean(1)
         res[f"{name}_kl_median"] = np.median(a, 1)

@@ -19,7 +19,7 @@ returns its replacement. The sites of the final layer are resid_mid, mlp_in, res
 resid_mid_direct is resid_mid on the residual path that skips the MLP, so an edit there leaves the MLP's input
 unchanged. The sites of the readout are resid_final, after the final RMSNorm, and logits. loss returns each model's
 mean next-token loss. _tl_state returns the initial weights of one model from its seed. With frozen_readout it builds
-the pinned readout, which is an unembedding whose V + 1 columns form a centered simplex frame in a fixed random
+the pinned readout, which is an unembedding whose d_vocab columns form a centered simplex frame in a fixed random
 orthonormal basis, a zero bias, and a final RMSNorm weight of one. export_model returns the weights of one model in
 the TransformerLens format, with the pinned model's learnable scalar multiplied into the unembedding. GpuHmmSampler
 and GpuGhmmSampler sample training sequences on the GPU, the first by rolling the hidden state of an HMM and the

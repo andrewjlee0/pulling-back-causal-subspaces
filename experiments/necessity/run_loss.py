@@ -1,9 +1,9 @@
 """The next-token loss of every model on the evaluation contexts.
 
-Paper section: Section 3 (Causal necessity and sufficiency).
+Paper section: None. The models are those of Section 3.
 
-Claim: In the paper's words, the KL of 0.041 nats at mlp_in is "about 5% of the models' average per-token loss of 0.78
-nats".
+Claim: None. The paper does not report this number. The models' average loss per token, 0.78 nats, is kept as a
+reference value for the size of the KL divergences of the other experiments.
 
 Experiment: For every model of a group, the cross-entropy between the model's output and the next token is computed at
 every token position of the 10 evaluation contexts and averaged.
@@ -13,7 +13,8 @@ model, in nats), and n_pos (the number of predicted tokens per model).
 
 How the code works: The script runs one forward pass, takes the log-probability that each position assigns to the
 token that follows it, and averages over the 10 contexts and the 127 predicted positions. Usage: python
-experiments/necessity/run_loss.py <d_vocab> <n_layers> <n_heads> <ckpt_dir> <out_dir>, where d_vocab is V + 1.
+experiments/necessity/run_loss.py <d_vocab> <n_layers> <n_heads> <ckpt_dir> <out_dir>, where d_vocab is the vocabulary
+size (the observable symbols and the BOS token).
 """
 import os, sys
 import numpy as np, torch

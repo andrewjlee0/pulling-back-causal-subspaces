@@ -3,12 +3,13 @@
 Paper section: Appendix H (Comparison with Boundless DAS), with Proposition 1 of Appendix B.
 
 Claim: In the paper's words, "Conversely, rescaling the orthogonal complement to three times its length while keeping
-its direction raises the KL to a median of 3.3 × 10^−2 nats, because the length change moves the denominator of
+its direction raises the KL to a median of 4.8 × 10^−2 nats, because the length change moves the denominator of
 Equation (3) and rescales the activation-dependent part of every centered logit."
 
 Experiment: For every model of a group and each of the 10 evaluation contexts, the component of resid_post orthogonal
 to the span of the g_i is multiplied by three at every token position, and the causal component is left unchanged. The
-subspace is built from all V + 1 columns of the unembedding.
+subspace is built from the unembedding columns of the observable symbols, and the KL divergence is taken over the
+observable symbols, as in the comparison with Boundless DAS.
 
 Saved Outputs: length_rescaling_v<d_vocab>_<L>l_h<H>.npz in the output folder, with tags, scale (the factor, 3), and
 resid_post_comp_scale (per model, the KL divergence from the unedited output to the edited output, averaged over
@@ -16,7 +17,7 @@ contexts and token positions).
 
 How the code works: The intervention is one forward pass with an edit function at resid_post. QSCALE sets the factor.
 Usage: python experiments/boundless_das/run_length_rescaling.py <d_vocab> <n_layers> <n_heads> [ckpt_dir] [out_dir],
-where d_vocab is V + 1.
+where d_vocab is the vocabulary size (the observable symbols and the BOS token).
 """
 import os
 import sys
@@ -40,7 +41,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
     tokens = context_tokens(tags, V, dev)
     print(f"group v{d_vocab} {n_layers}l h{n_heads}: {stack.M} models on {dev}, scale {SCALE:g}", flush=True)
 
-    Qpost = PB.window_basis(stack.params)
+    Qpost = PB.window_basis(stack.params, V=V, full=False)
 
     results = {}
     with torch.no_grad():
@@ -48,7 +49,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
 
         def run(name, edits):
             out = stack.forward(tokens, edits=edits)
-            results[name] = PB.kl(clean, out).cpu().numpy()
+            results[name] = PB.kl(clean[..., :V], out[..., :V]).cpu().numpy()
             print(f"  {name:28s} median KL {np.median(results[name]):.2e}", flush=True)
 
         # Multiply the orthogonal component by the factor and keep the causal component.

@@ -31,7 +31,7 @@ settings: PULLBACK_STEPS, PULLBACK_BATCH, PULLBACK_LRMIN, PULLBACK_SEEDS (as lo:
 PULLBACK_EARLYSTOP, PULLBACK_PATIENCE, PULLBACK_MIN_DELTA, PULLBACK_FROZEN_READOUT, and PULLBACK_RMS_PENALTY, and for
 memory and speed PULLBACK_CHUNK, PULLBACK_MICRO_MULT, PULLBACK_ML_CAP, PULLBACK_BF16, PULLBACK_COMPACT, and
 PULLBACK_COMPILE. Usage: python experiments/training/train_models.py <d_vocab> <n_layers> <n_heads> [outdir]
-[seed_lo:seed_hi], where d_vocab is V + 1.
+[seed_lo:seed_hi], where d_vocab is the vocabulary size (the observable symbols and the BOS token).
 """
 import json
 import math
