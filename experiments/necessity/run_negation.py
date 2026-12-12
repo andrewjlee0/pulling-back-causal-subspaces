@@ -1,8 +1,7 @@
 """Causal necessity at the derived hooks: negating the causal component or the orthogonal component at the logits, at
 resid_final, and at resid_post.
 
-Paper section: Section 3 (Causal necessity and sufficiency), which tests Sections 2.1 to 2.3 and Proposition 1 of
-Appendix B.
+Paper section: Section 3 (Causal necessity and sufficiency). It tests Sections 2.1 to 2.3 and Lemma 4 of Appendix B.
 
 Claim: In the paper's words, "Across all 2,640 models, negating the orthogonal component leaves the output unchanged
 at the three derived hooks (average KL ∼10^−11 nats at the logits, resid_final, and resid_post), whereas negating the

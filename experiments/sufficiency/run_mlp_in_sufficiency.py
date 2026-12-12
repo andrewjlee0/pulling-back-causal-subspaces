@@ -1,7 +1,7 @@
 """Causal sufficiency at mlp_in: minimizing the KL divergence to a target output within the estimated causal subspace,
 and within random directions orthogonal to it.
 
-Paper section: Appendix G (Causal sufficiency at mlp_in), referenced from Section 3 (Causal necessity and
+Paper section: Appendix F (Causal sufficiency at mlp_in), referenced from Section 3 (Causal necessity and
 sufficiency).
 
 Claim: In the paper's words, "In free models, the median KL across token positions is 4.5 × 10^−4 nats within the
@@ -10,7 +10,7 @@ estimated subspace and 4.5 × 10^−2 nats within the control directions", and "
 
 Experiment: The targets start as the targets of the resid_post sufficiency test: flat Dirichlet draws over the
 observable symbols with 0.01 added, the BOS probability of each model kept, and the centered logits scaled down where
-their causal component would exceed 95 percent of the length of resid_post (footnote 3 of the paper). Three
+their causal component would exceed 95 percent of the length of resid_post (footnote 4 of the paper). Three
 minimizations of the KL divergence from the target to the model's output then run with Adam from a zero perturbation
 of mlp_in, each over a different set of directions. The first, full, uses all directions of mlp_in, and the output it
 reaches replaces the target, so that every target can be produced from mlp_in. The second, sub, uses only the k99
@@ -159,7 +159,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
     Qfull = torch.eye(d_model, device=dev)[None].expand(Mn, d_model, d_model).contiguous()
 
     with torch.no_grad():
-        # The targets of the resid_post sufficiency test: Dirichlet draws, then the scaling of footnote 3 of the
+        # The targets of the resid_post sufficiency test: Dirichlet draws, then the scaling of footnote 4 of the
         # paper.
         gt = torch.Generator(device="cpu").manual_seed(123)
         e = -torch.rand((B_, P_, V), generator=gt).log()

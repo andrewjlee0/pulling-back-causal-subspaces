@@ -1,6 +1,6 @@
 """The transformer architecture of the paper, and the loading of a single trained model.
 
-Paper section: Appendix D (Architecture).
+Paper section: Appendix C (Architecture).
 
 Claim: In the paper's words, "All models are pre-norm transformers with residual stream dimension d_model = 128, MLP
 hidden dimension d_mlp = 512, GELU as the MLP non-linear activation function, RMSNorm as the normalization function,

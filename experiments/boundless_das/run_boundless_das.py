@@ -1,6 +1,6 @@
 """Boundless DAS at resid_final and resid_post, compared with the derived causal subspaces.
 
-Paper section: Appendix H (Comparison with Boundless DAS), referenced from Section 3 (Boundless DAS and gauge
+Paper section: Appendix G (Comparison with Boundless DAS), referenced from Section 3 (Boundless DAS and gauge
 freedoms).
 
 Claim: In the paper's words, at resid_final "the learned subspace has directions that align with the derived subspace

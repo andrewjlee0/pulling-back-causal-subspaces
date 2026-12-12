@@ -1,7 +1,7 @@
 #!/bin/bash
-# Runner for Appendix G: causal sufficiency at mlp_in, for every model.
+# Runner for Appendix F: causal sufficiency at mlp_in, for every model.
 #
-# Paper section: Appendix G (Causal sufficiency at mlp_in), referenced from Section 3.
+# Paper section: Appendix F (Causal sufficiency at mlp_in), referenced from Section 3.
 #
 # Claim: Within the estimated causal subspace of mlp_in the KL divergence to a target output can be brought far lower
 # than within the same number of random directions orthogonal to it.

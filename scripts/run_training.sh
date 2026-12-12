@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runner for the models of the paper: the evaluation contexts, then every free and pinned model.
 #
-# Paper section: Section 3 (Experiments, Models) and Appendix D (Architecture, Training, and Pinned readout).
+# Paper section: Section 3 (Experiments, Models) and Appendix C (Architecture, Training, and Pinned readout).
 #
 # Claim: The paper trains 2,640 transformers on 22 processes, with one to five layers, 1, 2, 4, or 8 attention heads,
 # three training seeds, and a free and a pinned variant.

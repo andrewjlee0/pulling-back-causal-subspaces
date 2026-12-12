@@ -1,4 +1,4 @@
-# Pulling Back Causal Subspaces Through a Transformer
+# Pulling Back Causal Subspaces Through A Transformer
 
 [![NeurIPS 2026](.github/badges/neurips2026.svg)](https://neurips.cc/)
 
@@ -10,7 +10,7 @@ This repository contains the code, the figures, and the analysis notebooks behin
 
 ## Abstract
 
-To what extent can causal subspaces be derived *a priori* from the transformer architecture? In the case where the vocabulary size is smaller than the residual stream dimension, we show that the causal structure of a transformer's activations, from the logits to the final MLP's input, can be derived from the architecture alone. Based on these derivations, we also interpret what the causal structures represent. However, we find that some of this causal structure is not well described by a single, fixed linear subspace. Moreover, both the derivation and the interpretation of the representation stop at the final MLP's input, where the derived causal structure can span the entire activation space, though a smaller causal subspace can be estimated to first order. We end with empirical evidence for the derived causal structures and the estimated causal subspace of the final MLP's input.
+To what extent can causal subspaces be derived *a priori* from the transformer architecture? In the case where the vocabulary size is smaller than the residual stream dimension, we show that the causal structure of a transformer's activations, from the logits to the final MLP's input, can be derived from the architecture alone. Based on these derivations, we also interpret what information the causal structures represent. However, we find that some of this causal structure is not well described by a single, fixed linear subspace. Moreover, both the derivation and the interpretation of the representation stop at the final MLP's input, where the causal directions depend on the activation itself, though a single causal subspace can be estimated to first order. We end with empirical evidence for the derived causal structures and the estimated causal subspace of the final MLP's input.
 
 ![Figure 1](figures/figure1.png)
 
@@ -24,7 +24,7 @@ pip install torch numpy matplotlib seaborn jupyter "transformer_lens==2.18.0" "t
 
 ## Replicating Results
 
-Both figures of the paper are saved in `figures/`. The numbers of Section 3 and of Appendices C, G, and H are printed by the notebooks.
+Both figures of the paper are saved in `figures/`. The numbers of Section 3 and of Appendices B.4, F, and G are printed by the notebooks.
 
 To reproduce a part of the paper:
 - Run the "runner" script in `scripts/` that executes all experiments of that part, and saves the results files to `results/`.
@@ -32,11 +32,11 @@ To reproduce a part of the paper:
 
 All runner scripts and notebooks:
 
-1. **Models (Section 3 and Appendix D).** `bash scripts/run_training.sh` trains the 2,640 models and writes the evaluation contexts. Every other runner script needs its outputs.
+1. **Models (Section 3 and Appendix C).** `bash scripts/run_training.sh` trains the 2,640 models and writes the evaluation contexts. Every other runner script needs its outputs.
 2. **Figure 1.** `notebooks/01_figure1.ipynb`. It needs no results.
-3. **Section 3 and Appendix C.** `bash scripts/run_necessity_sufficiency.sh`, then `notebooks/02_necessity_sufficiency.ipynb`.
-4. **Appendix G.** `bash scripts/run_mlp_in_sufficiency.sh`, then `notebooks/03_mlp_in_sufficiency.ipynb`.
-5. **Appendix H.** `bash scripts/run_gauge_boundless_das.sh`, then `notebooks/04_gauge_boundless_das.ipynb` (Figure 2).
+3. **Section 3 and Appendix B.4.** `bash scripts/run_necessity_sufficiency.sh`, then `notebooks/02_necessity_sufficiency.ipynb`.
+4. **Appendix F.** `bash scripts/run_mlp_in_sufficiency.sh`, then `notebooks/03_mlp_in_sufficiency.ipynb`.
+5. **Appendix G.** `bash scripts/run_gauge_boundless_das.sh`, then `notebooks/04_gauge_boundless_das.ipynb` (Figure 2).
 
 Set `VARIANTS`, `DVOCABS`, `LAYERS`, and `HEADS` to run a part of the models. The header of each script lists its settings.
 
@@ -51,7 +51,7 @@ The repository has seven directories.
   - `pullback.py`: the derived causal subspaces of `resid_final` and `resid_post`, projection, and the KL divergence
   - `evaluation.py`: loading the trained models of one group and the evaluation contexts
 - `configs/`
-  - `process_configs.py`: the 22 data-generating processes of Table 1
+  - `process_configs.py`: the 22 data-generating processes of Table 2
 - `experiments/`
   - Explained below
 - `scripts/`
@@ -75,10 +75,10 @@ All experiments share the following experimental design:
 
 We describe each experiment file below. All files save results in `results/`.
 
-### Models (Section 3 and Appendix D)
+### Models (Section 3 and Appendix C)
 
 - **Filename.** `experiments/training/train_models.py` and `experiments/training/make_contexts.py`
-- **Explanation.** Train every model of a group together on one GPU, with the settings of Appendix D. The pinned variant fixes the readout and adds the penalty on log² rms(`resid_post`). Sample the 10 evaluation contexts of each process with a fixed seed.
+- **Explanation.** Train every model of a group together on one GPU, with the settings of Appendix C. The pinned variant fixes the readout and adds the penalty on log² rms(`resid_post`). Sample the 10 evaluation contexts of each process with a fixed seed.
 - **Saved Outputs.** `train/<variant>/<tag>.pt`, `train/<variant>/<tag>.json`, and `contexts/<process>.npy`
 
 ### Section 3. Causal necessity and sufficiency
@@ -104,7 +104,7 @@ Are the derived causal subspaces necessary for the model's behavior, and suffici
 - **Filename.** `experiments/necessity/run_mlp_in_negation.py`
 - **Explanation.** Estimate the causal subspace of `mlp_in` as the span of the top k99 eigenvectors of the sensitivity matrix. Negate the component in it, negate the orthogonal component, or negate the orthogonal component at 30% of its size.
 - **Saved Outputs.** `mlp_in_negation/<variant>/mlp_in_negation_v<d_vocab>_<L>l_h<H>.npz`
-- **Corresponding Numbers.** The KL of 0.02 and 2.2 nats in all but 166 pinned models, the KL of 3.9 and 0.03 nats in those 166 models, and the range of k99, in Section 3 and Appendix C.
+- **Corresponding Numbers.** The KL of 0.02 and 2.2 nats in all but 166 pinned models, the KL of 3.9 and 0.03 nats in those 166 models, and the range of k99, in Section 3 and Appendix B.4.
 
 #### Sufficiency at `resid_final` and `resid_post`
 
@@ -113,16 +113,16 @@ Are the derived causal subspaces necessary for the model's behavior, and suffici
 - **Saved Outputs.** `steering/<variant>/steering_v<d_vocab>_<L>l_h<H>.npz`
 - **Corresponding Numbers.** The KL of about 10⁻¹⁰ nats at both hooks.
 
-### Appendix G. Causal sufficiency at `mlp_in`
+### Appendix F. Causal sufficiency at `mlp_in`
 
 Can a target output be produced by moving `mlp_in` within its estimated causal subspace?
 
 - **Filename.** `experiments/sufficiency/run_mlp_in_sufficiency.py`
 - **Explanation.** Minimize the KL divergence to a target output with Adam over the directions of the estimated causal subspace, and over the same number of random directions orthogonal to it. The targets are first replaced by the outputs that a minimization over all directions of `mlp_in` reaches.
 - **Saved Outputs.** `mlp_in_sufficiency/<variant>/mlp_in_sufficiency_v<d_vocab>_<L>l_h<H>.npz`
-- **Corresponding Numbers.** The medians, the mean, and the shares of token positions of Appendix G.
+- **Corresponding Numbers.** The medians, the mean, and the shares of token positions of Appendix F.
 
-### Appendix H. Gauge usage and comparison to Boundless DAS
+### Appendix G. Gauge usage and comparison to Boundless DAS
 
 Do trained models use the freedoms that the derivation leaves open, and does Boundless DAS find the derived subspaces?
 
@@ -167,7 +167,7 @@ Below is a list of the figures that each notebook generates.
 
 ```bibtex
 @inproceedings{lee2026pulling,
-  title     = {Pulling Back Causal Subspaces Through a Transformer},
+  title     = {Pulling Back Causal Subspaces Through A Transformer},
   author    = {Lee, Andrew Jun and Mazioud, Selma and Urdshals, Jasmina and Riechers, Paul M. and Shai, Adam and Ray, Kyle J.},
   booktitle = {NeurIPS 2026 Workshop: InterpScience},
   year      = {2026}

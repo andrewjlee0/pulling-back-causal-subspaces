@@ -1,7 +1,7 @@
 """Many transformers of the same architecture evaluated and trained as one batched computation, with intervention sites
 in the final layer and in the readout.
 
-Paper section: Section 2 with Figure 1a (the hooks), and Appendix D (Architecture, Training, and Pinned readout).
+Paper section: Section 2 with Figure 1a (the hooks), and Appendix C (Architecture, Training, and Pinned readout).
 
 Claim: In the paper's words, Figure 1a shows "The transformer's readout and the MLP of its final layer", and for the
 pinned models "we fix the unembedding to an orthonormal simplex frame with zero bias" and "We fix the final RMSNorm's

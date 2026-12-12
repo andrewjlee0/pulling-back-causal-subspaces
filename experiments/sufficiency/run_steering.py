@@ -1,6 +1,6 @@
 """Causal sufficiency at resid_final and resid_post: substituting the causal component that produces a target output.
 
-Paper section: Section 3 (Causal necessity and sufficiency) with footnote 3, which tests Equations (2) and (3).
+Paper section: Section 3 (Causal necessity and sufficiency) with footnote 4, which tests Equations (2) and (3).
 
 Claim: In the paper's words, "At resid_final and resid_post, we solve Equation (2) or Equation (3) for the causal
 component that produces the target and substitute it into the activation, rescaling the orthogonal component at

@@ -1,8 +1,8 @@
 #!/bin/bash
-# Runner for Appendix H: gauge usage, the model coordinates of Figure 2, Boundless DAS, and the rescaling of the
+# Runner for Appendix G: gauge usage, the model coordinates of Figure 2, Boundless DAS, and the rescaling of the
 # orthogonal component of resid_post, for every model.
 #
-# Paper section: Appendix H (Gauge usage and comparison to Boundless DAS) with Figure 2, referenced from Section 3
+# Paper section: Appendix G (Gauge usage and comparison to Boundless DAS) with Figure 2, referenced from Section 3
 # (Boundless DAS and gauge freedoms).
 #
 # Claim: Freely trained models use the gauge freedoms mildly, Boundless DAS recovers the derived subspaces, and the

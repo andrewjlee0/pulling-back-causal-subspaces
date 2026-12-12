@@ -2,7 +2,7 @@
 # Runner for Section 3: causal necessity at the four hooks, the models' loss, and causal sufficiency at resid_final
 # and resid_post, for every model.
 #
-# Paper section: Section 3 (Causal necessity and sufficiency), and the estimated causal subspace of Appendix C.
+# Paper section: Section 3 (Causal necessity and sufficiency), and the estimated causal subspace of Appendix B.4.
 #
 # Claim: Negating the orthogonal component leaves the output unchanged at the logits, resid_final, and resid_post,
 # negating the causal component changes it by 14.2, 13.5, and 13.5 nats, and substituting the causal component that

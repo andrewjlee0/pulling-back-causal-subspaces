@@ -1,7 +1,7 @@
 """The derived causal subspaces of resid_final and resid_post, the projection onto them, and the KL divergence between
 two outputs.
 
-Paper section: Sections 2.2 and 2.3 with Equations (2) and (3), and Appendix B with Lemma 3 and Proposition 1.
+Paper section: Sections 2.2 and 2.3 with Equations (2) and (3), and Appendix B with Lemmas 3 and 4.
 
 Claim: In the paper's words, at resid_final "the causal subspace is the span of the centered unembedding columns,
 span{u_i − ū}", and at resid_post we "designate span{g_i} as the causal linear subspace of resid_post", where "g_i = γ

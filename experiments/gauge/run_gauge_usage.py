@@ -1,7 +1,7 @@
 """Gauge usage: how strongly trained models use the invertible linear map and the per-token-position scaling that the
 derivation leaves free.
 
-Paper section: Appendix H (Gauge usage), referenced from Section 3 (Boundless DAS and gauge freedoms), and the rank
+Paper section: Appendix G (Gauge usage), referenced from Section 3 (Boundless DAS and gauge freedoms), and the rank
 statement of Appendix B.
 
 Claim: In the paper's words, "Freely trained models use both freedoms mildly. Across models, the mean singular-value

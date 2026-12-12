@@ -1,13 +1,14 @@
 """Causal necessity at mlp_in: the estimated causal subspace from the sensitivity matrix, and the effect of negating the
 component inside it or the component orthogonal to it.
 
-Paper section: Section 2.4 (Estimated causal subspace), Section 3 (Causal necessity and sufficiency), and Appendix C
+Paper section: Section 2.4 (Estimated causal subspace), Section 3 (Causal necessity and sufficiency), and Appendix B.4
 with Equations (5) and (7).
 
 Claim: In the paper's words, "At mlp_in, whose subspace is estimated rather than derived, negating the orthogonal
-component yields a KL of 0.02 nats, compared with 2.2 nats for the causal component, in all but 166 pinned models. In
-these 166 models, the orthogonal component makes up most of the activation, and negating it yields 3.9 nats", where "a
-negation scaled down to 30% moves it by 0.03 nats", and "k99 ranges from 3 to 34 across processes (median 7)".
+component yields a KL of 0.02 nats, compared to 2.2 nats for the causal component, in all but 166 pinned models. In
+these 166 models, we find that the orthogonal component comprises most of the activation length, and negating it
+yields 3.9 nats", where "a negation scaled down to 30% moves it by 0.03 nats", and "k99 ranges from 3 to 34 across
+processes (median 7)".
 
 Experiment: For every model, the sensitivity matrix M_sens is accumulated over the token positions of the 10
 evaluation contexts, and the estimated causal subspace is the span of its top k99 eigenvectors, where k99 is the

@@ -1,7 +1,7 @@
 """Training: every model of one group (the same vocabulary size, number of layers, and number of heads) is trained
 together on one GPU.
 
-Paper section: Section 3 (Experiments, Models) and Appendix D (Architecture, Training, and Pinned readout).
+Paper section: Section 3 (Experiments, Models) and Appendix C (Architecture, Training, and Pinned readout).
 
 Claim: In the paper's words, "Each training step uses a batch of 1024 sequences of length 128. We train with AdamW
 (weight decay 0.01) and a cosine learning-rate decay from 5 × 10^−4 to 5 × 10^−5 for at most 60,000 steps. Every 2,000

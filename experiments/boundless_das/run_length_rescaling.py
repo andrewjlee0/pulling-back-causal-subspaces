@@ -1,6 +1,6 @@
 """The orthogonal component of resid_post rescaled to three times its length, with its direction kept.
 
-Paper section: Appendix H (Comparison with Boundless DAS), with Proposition 1 of Appendix B.
+Paper section: Appendix G (Comparison with Boundless DAS), with Lemma 4 of Appendix B.
 
 Claim: In the paper's words, "Conversely, rescaling the orthogonal complement to three times its length while keeping
 its direction raises the KL to a median of 4.8 × 10^−2 nats, because the length change moves the denominator of

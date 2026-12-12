@@ -1,7 +1,7 @@
 """The model coordinates of Figure 2: each model's logits, and the coordinates of resid_final and resid_post in their
 derived causal subspaces.
 
-Paper section: Appendix H (Gauge usage) with Figure 2.
+Paper section: Appendix G (Gauge usage) with Figure 2.
 
 Claim: In the words of the caption of Figure 2, "To the right, we show the gauges realized in the derived causal
 subspaces (restricted to the observable symbols, and thus 2D for this dataset) by a free and a pinned model with four
