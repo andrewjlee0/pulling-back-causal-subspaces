@@ -3,9 +3,9 @@ in the final layer and in the readout.
 
 Paper section: Section 2 with Figure 1a (the hooks), and Appendix D (Architecture, Training, and Pinned readout).
 
-Claim: In the paper's words, Figure 1a shows "The transformer architecture's final layer and readout, which converts
-the residual stream into next-token output probabilities", and for the pinned models "we fix the unembedding to an
-orthonormal simplex frame with zero bias" and "We fix the final RMSNorm's γ = 1".
+Claim: In the paper's words, Figure 1a shows "The transformer's readout and the MLP of its final layer", and for the
+pinned models "we fix the unembedding to an orthonormal simplex frame with zero bias" and "We fix the final RMSNorm's
+γ = 1".
 
 Experiment: This module runs no experiment. Every experiment runs its models through StackedModels.forward and passes
 functions that replace the activation at a hook.
