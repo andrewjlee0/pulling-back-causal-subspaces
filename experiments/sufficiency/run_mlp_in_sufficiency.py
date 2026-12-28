@@ -4,31 +4,32 @@ and within random directions orthogonal to it.
 Paper section: Appendix F (Causal sufficiency at mlp_in), referenced from Section 3 (Causal necessity and
 sufficiency).
 
-Claim: In the paper's words, "In free models, the median KL across token positions is 4.5 × 10^−4 nats within the
-estimated subspace and 4.5 × 10^−2 nats within the control directions", and "In pinned models, the median KL is 1.1 ×
-10^−7 nats, and the KL remains above 10^−3 nats at 4% of positions."
+Claim: In the paper's words, "In free models, the median KL across token positions is 4.0 × 10^−4 nats within the
+estimated subspace and 4.4 × 10^−2 nats within the control directions (mean 1.3 × 10^−1 nats)", and "In pinned models,
+the median KL is below 10^−12 nats, and the KL remains above 10^−3 nats at 3% of positions."
 
 Experiment: The targets start as the targets of the resid_post sufficiency test: flat Dirichlet draws over the
-observable symbols with 0.01 added, the BOS probability of each model kept, and the centered logits scaled down where
-their causal component would exceed 95 percent of the length of resid_post (footnote 4 of the paper). Three
-minimizations of the KL divergence from the target to the model's output then run with Adam from a zero perturbation
-of mlp_in, each over a different set of directions. The first, full, uses all directions of mlp_in, and the output it
-reaches replaces the target, so that every target can be produced from mlp_in. The second, sub, uses only the k99
-directions of the estimated causal subspace. The third, ctrl, uses the same number of random directions orthogonal to
-that subspace. A minimization stops when the KL divergence, averaged over all token positions of all models of the
-group, improves by less than 0.1 percent over 200 steps, or after 16,000 steps. At every step the perturbed activation
-is rescaled so that, divided entrywise by the weight of the MLP's RMSNorm, it has the length of the original
-activation.
+observable symbols with 0.01 added, the BOS probability of each model kept, and the activation-dependent part of the
+centered logits scaled down where their causal component would exceed 95 percent of the length of resid_post (the
+footnote of the paper on resid_post). Three minimizations of the KL divergence from the target to the model's output
+then run with Adam from a zero perturbation of mlp_in, each over a different set of directions. The first, full, uses
+all directions of mlp_in, and the output it reaches replaces the target, so that every target can be produced from
+mlp_in. The second, sub, uses only the k99 directions of the estimated causal subspace. The third, ctrl, uses the same
+number of random directions orthogonal to that subspace. A minimization stops when the KL divergence, averaged over
+all token positions of all models of the group, improves by less than 0.1 percent over 200 steps, or after 16,000
+steps. At every step the perturbed activation is rescaled so that, divided entrywise by the weight of the MLP's
+RMSNorm, it has the length of the original activation. The KL divergence is taken over the observable symbols.
 
 Saved Outputs: mlp_in_sufficiency_v<d_vocab>_<L>l_h<H>.npz in the output folder, with tags, k99 and k_ctrl (the
-numbers of subspace and control directions per model), temp (the factor by which each target's centered logits were
-scaled down, per model and token position), kl_full_dirichlet (the KL divergence from the Dirichlet target to the
-output reached over all directions), base_kl (the KL divergence from the final target to the unedited output),
-kl_full, kl_sub, and kl_ctrl (the KL divergence from the final target to the output after each minimization, per model
-and token position), polish_steps_full, polish_steps_sub, and polish_steps_ctrl (the number of Adam steps taken),
-trace_full, trace_sub, and trace_ctrl (the mean KL divergence at the start and after every window of 200 steps), and
-the per-model means and medians full_kl_mean, full_kl_median, sub_kl_mean, sub_kl_median, ctrl_kl_mean,
-ctrl_kl_median, base_kl_mean, and base_kl_median.
+numbers of subspace and control directions per model), temp (the factor that scales the activation-dependent part of
+each target's centered logits, per model and token position), distance_full (the distance between the original
+activation and the activation that the minimization over all directions reaches, divided by the length of the original
+activation), base_kl (the KL divergence from the final target to the unedited output), kl_full, kl_sub, and kl_ctrl
+(the KL divergence from the final target to the output after each minimization, per model and token position),
+polish_steps_full, polish_steps_sub, and polish_steps_ctrl (the number of Adam steps taken), trace_full, trace_sub,
+and trace_ctrl (the mean KL divergence at the start and after every window of 200 steps), and the per-model means and
+medians full_kl_mean, full_kl_median, sub_kl_mean, sub_kl_median, ctrl_kl_mean, ctrl_kl_median, base_kl_mean, and
+base_kl_median.
 
 How the code works: The script records mlp_in and the residual path around the MLP in one forward pass, and recomputes
 resid_post and the logits from mlp_in in closed form, which it checks against the model's logits. The sensitivity
@@ -117,7 +118,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
         # Check that the closed-form readout reproduces the model's output.
         ident = (out_logits(X).log_softmax(-1) - clean_flat.log_softmax(-1)).abs().max()
     identity_err = float(ident)
-    assert identity_err < 1e-2, f"readout mismatch {identity_err}"
+    assert identity_err < 1e-3, f"readout mismatch {identity_err}"
 
     with torch.no_grad():
         # The sensitivity matrix of Equation (7), with the vectors v_i divided by rms(h_post), and its eigenvectors,
@@ -159,8 +160,8 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
     Qfull = torch.eye(d_model, device=dev)[None].expand(Mn, d_model, d_model).contiguous()
 
     with torch.no_grad():
-        # The targets of the resid_post sufficiency test: Dirichlet draws, then the scaling of footnote 4 of the
-        # paper.
+        # The targets of the resid_post sufficiency test, as logits: Dirichlet draws, then the scaling of the footnote
+        # of the paper on resid_post.
         gt = torch.Generator(device="cpu").manual_seed(123)
         e = -torch.rand((B_, P_, V), generator=gt).log()
         pstar_real = e / e.sum(-1, keepdim=True)
@@ -182,14 +183,12 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
         xn = h0.norm(dim=-1, keepdim=True)
         s_orig = (h0.pow(2).mean(-1, keepdim=True) + 1e-5).sqrt()
         temp = (0.95 * xn / (s_orig * un).clamp_min(1e-12)).clamp_max(1.0)
-        pstar = (temp * tstar + bUc).softmax(-1)
-        base = (pstar * (pstar.clamp_min(1e-12).log()
-                         - clean_flat.log_softmax(-1))).sum(-1)
+        target = temp * tstar + bUc
+        base = PB.kl_per_position(target[..., :V], clean_flat[..., :V])
 
     # The KL divergence from the target to the output produced by an mlp_in activation, per model and token position.
     def kl_of(x):
-        lg = out_logits(x)
-        return (pstar * (pstar.clamp_min(1e-12).log() - lg.log_softmax(-1))).sum(-1)
+        return PB.kl_per_position(target[..., :V], out_logits(x)[..., :V])
 
     # Adam on the perturbation coordinates, in windows of 200 steps, until the mean KL divergence improves by less
     # than 0.1 percent over a window or the step limit is reached.
@@ -239,11 +238,10 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
         kl_p, d_p, steps, trace, kl_mid = polish(d_n, Qb)
         if name == "full":
             with torch.no_grad():
-                res["kl_full_dirichlet"] = kl_p.cpu().numpy()
-                pstar = out_logits(xof(d_p, Qb)).softmax(-1)
-                base = (pstar * (pstar.clamp_min(1e-12).log()
-                                 - clean_flat.log_softmax(-1))).sum(-1)
+                target = out_logits(xof(d_p, Qb))
+                base = PB.kl_per_position(target[..., :V], clean_flat[..., :V])
                 res["base_kl"] = base.cpu().numpy()
+                res["distance_full"] = ((xof(d_p, Qb) - X).norm(dim=-1) / X.norm(dim=-1)).cpu().numpy()
                 kl_p = kl_of(xof(d_p, Qb))
 
         a = kl_p.cpu().numpy()

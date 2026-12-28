@@ -4,15 +4,15 @@ derivation leaves free.
 Paper section: Appendix G (Gauge usage), referenced from Section 3 (Boundless DAS and gauge freedoms), and the rank
 statement of Appendix B.
 
-Claim: In the paper's words, "Freely trained models use both freedoms mildly. Across models, the mean singular-value
-ratio is 1.25, and the mean log-RMS variance is 0.08. The pinned construction effectively fixes both freedoms,
-yielding 1.000 and approximately 10^−5, respectively." In Appendix B, "We confirm that dim C = V − 1 in every trained
-model we study."
+Claim: In the paper's words, "With only two observable symbols, the singular-value ratio always equals 1. Across the
+other 780 free models, its mean is 1.43 and its maximum is 5.0. Across all free models, the mean log-RMS variance is
+0.08. The pinned construction effectively fixes both freedoms, yielding 1.000 and approximately 10^−5, respectively."
+In Appendix B, "We confirm that dim C = V − 1 in every trained model we study."
 
 Experiment: For every model, κ(G) is the ratio of the largest to the smallest nonzero singular value of the matrix G
 whose columns are the g_i of the observable symbols, and the log-RMS variance is the variance of log rms(h_post) over
 the token positions of the 10 evaluation contexts. The rank of the centered unembedding matrix, with all d_vocab
-columns, is the number of its singular values above 10^−8 times the largest one.
+columns, is the number of its singular values above 10^−6 times the largest one.
 
 Saved Outputs: gauge_usage_v<d_vocab>_<L>l_h<H>.npz in the output folder, with tags, shear_cond_w (κ(G), per model),
 var_log_rms (the variance of log rms(h_post), per model), rank_unembed (the rank of the centered unembedding matrix,
@@ -71,7 +71,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
     shear_cond_w = (sv[:, 0] / sv[:, -1].clamp_min(1e-12)).numpy()
     Ua = cparams["unembed.W_U"].double()
     sva = torch.linalg.svdvals(Ua - Ua.mean(-1, keepdim=True))
-    rank_unembed = (sva > 1e-8 * sva[:, :1]).sum(1).numpy()
+    rank_unembed = (sva > 1e-6 * sva[:, :1]).sum(1).numpy()
     var_log_rms = rmsp.reshape(Mn, N).log().var(1).numpy()
 
     os.makedirs(out_dir, exist_ok=True)
@@ -87,5 +87,5 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
 if __name__ == "__main__":
     dv, nl, nh = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
     ckpt = sys.argv[4] if len(sys.argv) > 4 else "results/train/free"
-    outd = sys.argv[5] if len(sys.argv) > 5 else "results/gauge_usage/free"
+    outd = sys.argv[5] if len(sys.argv) > 5 else "results/gauge_usage/" + os.path.basename(os.path.normpath(ckpt))
     main(dv, nl, nh, ckpt, outd)

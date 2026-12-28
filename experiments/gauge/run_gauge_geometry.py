@@ -72,5 +72,5 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
 if __name__ == "__main__":
     dv, nl, nh = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
     ckpt = sys.argv[4] if len(sys.argv) > 4 else "results/train/free"
-    outd = sys.argv[5] if len(sys.argv) > 5 else "results/gauge_geometry/free"
+    outd = sys.argv[5] if len(sys.argv) > 5 else "results/gauge_geometry/" + os.path.basename(os.path.normpath(ckpt))
     main(dv, nl, nh, ckpt, outd)

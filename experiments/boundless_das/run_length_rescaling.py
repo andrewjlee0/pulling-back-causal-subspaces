@@ -2,7 +2,7 @@
 
 Paper section: Appendix G (Comparison with Boundless DAS), with Lemma 4 of Appendix B.
 
-Claim: In the paper's words, "Conversely, rescaling the orthogonal complement to three times its length while keeping
+Claim: In the paper's words, "Conversely, rescaling the orthogonal component to three times its length while keeping
 its direction raises the KL to a median of 4.8 × 10^−2 nats, because the length change moves the denominator of
 Equation (3) and rescales the activation-dependent part of every centered logit."
 
@@ -70,5 +70,5 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
 if __name__ == "__main__":
     dv, nl, nh = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
     ckpt = sys.argv[4] if len(sys.argv) > 4 else "results/train/free"
-    outd = sys.argv[5] if len(sys.argv) > 5 else "results/length_rescaling/free"
+    outd = sys.argv[5] if len(sys.argv) > 5 else "results/length_rescaling/" + os.path.basename(os.path.normpath(ckpt))
     main(dv, nl, nh, ckpt, outd)

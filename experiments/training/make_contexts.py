@@ -1,9 +1,9 @@
 """The evaluation contexts: 10 fixed sequences per process, on which every experiment is run.
 
-Paper section: Section 3 (Experiments).
+Paper section: Appendix C (Evaluation).
 
-Claim: The paper measures every intervention "At each hook and every token position". The token positions are those of
-the contexts written by this script.
+Claim: In the paper's words, "All experiments are run on 10 sequences sampled from each model's data-generating
+process", and "All models that are trained on the same process are evaluated on the same 10 sequences."
 
 Experiment: For each of the 22 processes, 10 sequences of 127 symbols are sampled from the process with a fixed seed.
 

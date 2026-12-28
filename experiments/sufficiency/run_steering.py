@@ -1,24 +1,26 @@
 """Causal sufficiency at resid_final and resid_post: substituting the causal component that produces a target output.
 
-Paper section: Section 3 (Causal necessity and sufficiency) with footnote 4, which tests Equations (2) and (3).
+Paper section: Section 3 (Causal necessity and sufficiency) with its footnote on resid_post, which tests Equations (2)
+and (3).
 
 Claim: In the paper's words, "At resid_final and resid_post, we solve Equation (2) or Equation (3) for the causal
 component that produces the target and substitute it into the activation, rescaling the orthogonal component at
 resid_post to preserve the overall length", and "Across all models, the average KL between the target output and the
-model's output after the substitution is ∼10^−10 nats at both resid_final and resid_post."
+model's output after the substitution is below 10^−12 nats at both resid_final and resid_post."
 
 Experiment: At every token position of the 10 evaluation contexts a target distribution over the observable symbols is
-drawn from a flat Dirichlet distribution, 0.01 is added to every probability, and the result is renormalized. The same
-targets are used for every model, and the probability of the BOS token is kept at each model's own value. At
-resid_final the causal component is replaced by the solution of Equation (2) for the target's centered logits. At
-resid_post the causal component is replaced by the solution of Equation (3), and the orthogonal component is rescaled
-so that the activation keeps its length. If that causal component would be longer than 95 percent of the activation's
-length, the target's centered logits are scaled down until it fits.
+drawn from a flat Dirichlet distribution, 0.01 is added to every probability, and the result is renormalized. All
+models with the same number of observable symbols receive the same targets, and the probability of the BOS token is
+kept at each model's own value. At resid_final the causal component is replaced by the solution of Equation (2) for
+the target's centered logits. At resid_post the causal component is replaced by the solution of Equation (3), and the
+orthogonal component is rescaled so that the activation keeps its length. If that causal component would be longer
+than 95 percent of the activation's length, the activation-dependent part of the target's centered logits is scaled
+down until it fits. The KL divergence is taken over the observable symbols.
 
 Saved Outputs: steering_v<d_vocab>_<L>l_h<H>.npz in the output folder, with tags and, per model, target_rf_kl (the KL
-divergence from the target to the model's output after the substitution at resid_final), reach_post_kl (the same at
-resid_post, where the target is the scaled-down one wherever scaling was needed), and reach_temp_frac (the fraction of
-token positions whose target was scaled down). The KL divergences are averaged over contexts and token positions.
+divergence from the target to the model's output after the substitution at resid_final) and reach_post_kl (the same at
+resid_post, where the target is the scaled-down one wherever scaling was needed). The KL divergences are averaged over
+contexts and token positions.
 
 How the code works: The causal subspaces are built from all d_vocab columns of the unembedding (src/pullback.py). The
 target's centered logits, minus the centered unembedding bias, are what the causal component must produce. At
@@ -86,7 +88,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
             q = torch.einsum("mkv,mbpv->mbpk", Bf_pinv, tstar - (t_now - t_now.mean(-1, keepdim=True)))
             return x + torch.einsum("mbpk,mdk->mbpd", q, Qfin)
         out = stack.forward(tokens, edits={"resid_final": target_rf})
-        results["target_rf_kl"] = PB.kl(pstar.log(), out).cpu().numpy()
+        results["target_rf_kl"] = PB.kl(pstar.log()[..., :V], out[..., :V]).cpu().numpy()
 
         # resid_post: solve Equation (3) for the causal component, scale the target down where its causal component
         # would not fit in 95 percent of the activation's length, and rescale the orthogonal component to keep the
@@ -106,7 +108,6 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
             un = u.norm(dim=-1, keepdim=True)
             s_orig = (x.pow(2).mean(-1, keepdim=True) + 1e-5).sqrt()
             temp = (0.95 * xn / (s_orig * un)).clamp_max(1.0)
-            reach_pred[1] = (temp[..., 0] < 1).float().mean((-1, -2))
             pprime = s_orig * temp * torch.einsum("mbpk,mdk->mbpd", u, Qpost)
             pn2 = pprime.pow(2).sum(-1, keepdim=True)
             qscale = ((xn.pow(2) - pn2).clamp_min(0).sqrt() / cn)
@@ -114,8 +115,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
             reach_pred[0] = (temp * tstar + bUc).log_softmax(-1)
             return xprime
         out = stack.forward(tokens, edits={"resid_post": reach_post})
-        results["reach_post_kl"] = PB.kl(reach_pred[0], out).cpu().numpy()
-        results["reach_temp_frac"] = reach_pred[1].cpu().numpy()
+        results["reach_post_kl"] = PB.kl(reach_pred[0][..., :V], out[..., :V]).cpu().numpy()
 
         print(f"  resid_final KL {np.median(results['target_rf_kl']):.2e} | "
               f"resid_post KL {np.median(results['reach_post_kl']):.2e}", flush=True)
@@ -129,5 +129,5 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
 if __name__ == "__main__":
     dv, nl, nh = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
     ckpt = sys.argv[4] if len(sys.argv) > 4 else "results/train/free"
-    outd = sys.argv[5] if len(sys.argv) > 5 else "results/steering/free"
+    outd = sys.argv[5] if len(sys.argv) > 5 else "results/steering/" + os.path.basename(os.path.normpath(ckpt))
     main(dv, nl, nh, ckpt, outd)

@@ -8,38 +8,37 @@ with a median largest-principal-angle cosine of 0.98, and has a median of zero a
 derived subspace", and at resid_post, in freely trained models, "Boundless DAS recovers the derived subspace (median
 largest-principal-angle cosine of 0.96), but also learns a median of two additional directions per model".
 Interchanging the additional directions "changes the output by a median of 6.5 × 10^−3 nats in freely trained models",
-and after rescaling the orthogonal component to restore the original value of rms(h_post), "The output change falls to
-∼10^−10 nats".
+and after rescaling the orthogonal component to restore the original value of rms(h_post), "The output change falls
+below 10^−12 nats."
 
 Experiment: For every model, the data are the resid_post activations at the first 127 positions of the 10 evaluation
 contexts (1,270 token positions), and the resid_final activations computed from them. At each of the two hooks
 Boundless DAS learns an orthonormal frame of up to eight directions and a boundary that sets how many of them are
 used. It is trained for 10,000 steps to minimize the interchange KL divergence: the coordinates of a base activation
 along the used directions are replaced by those of a source activation, and the output should equal the source's
-output over the observable symbols. A penalty of 3e-5 per used direction is added. After training, a used direction is
-removed when its removal raises the interchange KL divergence by less than 2e-5. The learned frame is then compared
-with the derived subspace, which is built from the unembedding columns of the observable symbols. The additional
-directions are the part of the learned frame outside the derived subspace. Their effect is measured by interchanging
-only them, once as they are and once with the component orthogonal to the derived subspace rescaled so that the
-activation keeps the base's length.
+output over the observable symbols. A penalty of 3e-5 per used direction is added. After training, a direction is
+removed from all models of the group if its removal raises the interchange KL divergence by less than 2e-5 (median
+across these models). The learned frame is then compared with the derived subspace, which is built from the
+unembedding columns of the observable symbols. The additional directions are the part of the learned frame outside the
+derived subspace. Their effect is measured by interchanging only them, once as they are and once with the component
+orthogonal to the derived subspace rescaled so that the activation keeps the base's length.
 
 Saved Outputs: boundless_das_v<d_vocab>_<L>l_h<H>.npz in the output folder, with tags and, per model and for each site
 in post and final, <site>_bdim (the number of learned directions), <site>_kl_bdas and <site>_kl_derived (the
 interchange KL divergence of the learned frame and of the derived subspace), <site>_content_svmin (the smallest
-singular value of the derived basis times the learned frame, which is the cosine of the largest principal angle),
-<site>_content_dim (the number of those singular values above 0.7), <site>_n_extra (the number of additional
-directions), and <site>_extra_kl_raw (the KL divergence from the base's output after interchanging only the additional
-directions). For resid_post the file also holds post_extra_kl (the same quantity), post_extra_kl_normfix (the same
-after the rescaling that restores the length), and post_extra_r2 (the squared correlation between the coordinate along
-the first additional direction and log rms(h_post)).
+singular value of the derived basis times the learned frame, which is the cosine of the largest principal angle, or
+zero when the learned frame has fewer directions than the derived subspace), <site>_content_dim (the number of those
+singular values above 0.7), <site>_n_extra (the number of additional directions), and <site>_extra_kl_raw (the KL
+divergence from the base's output after interchanging only the additional directions). For resid_post the file also
+holds post_extra_kl (the same quantity) and post_extra_kl_normfix (the same after the rescaling that restores the
+length).
 
 How the code works: The frame is the QR factor of a learned matrix, and the boundary enters through a sigmoid mask
 over the ordered directions whose temperature is annealed from 1 to 0.05. swap_kl estimates an interchange KL
 divergence from random pairs of base and source activations. The additional directions of a model are the left
 singular vectors, with singular value above 0.3, of the learned frame minus its projection onto the derived subspace.
-The random seed is fixed. BDAS_ITERS sets the number of training steps. Usage: python
-experiments/boundless_das/run_boundless_das.py <d_vocab> <n_layers> <n_heads> [ckpt_dir] [out_dir], where d_vocab is
-the vocabulary size (the observable symbols and the BOS token).
+The random seed is fixed. Usage: python experiments/boundless_das/run_boundless_das.py <d_vocab> <n_layers> <n_heads>
+[ckpt_dir] [out_dir], where d_vocab is the vocabulary size (the observable symbols and the BOS token).
 """
 import os
 import sys
@@ -53,7 +52,7 @@ from src.evaluation import context_tokens, load_group
 
 # Training steps, pairs per step, the largest number of token positions, the largest number of directions, and the
 # penalty per direction.
-ITERS = int(__import__("os").environ.get("BDAS_ITERS", 10000))
+ITERS = 10000
 BS = 256
 NSUB = 4000
 KMAX = 8
@@ -115,7 +114,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
     # output. With normfix the component orthogonal to the derived subspace is rescaled to restore the base's length.
     def swap_kl(H, W, mask, ro, iters=20, normfix=False, vs_base=False):
         with torch.no_grad():
-            tot = torch.zeros(Mn, device=dev)
+            tot = torch.zeros(Mn, device=dev, dtype=torch.float64)
             n = H.shape[1]
             for _ in range(iters):
                 bi = torch.randint(0, n, (BS,), device=dev)
@@ -131,7 +130,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
                     hp = pj + comp * (want.clamp_min(0) / cn2).sqrt()
                 lp = ro(hp)
                 tgt = ro(hb) if vs_base else ro(hs)
-                tot += (tgt.exp() * (tgt - lp)).sum(-1).mean(-1)
+                tot += PB.kl_per_position(tgt, lp).mean(-1)
             return (tot / iters).cpu().numpy()
 
     res = {}
@@ -195,7 +194,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
                 if Wa.shape[1] == 0:
                     n_extra.append(0.0); svmins.append(0.0); cdims.append(0.0); Elist.append(None); continue
                 sv = torch.linalg.svdvals((Q[m].T @ Wa).cpu())
-                svmins.append(float(sv.min()) if len(sv) else 0.0)
+                svmins.append(float(sv.min()) if len(sv) == V - 1 else 0.0)
                 cdims.append(float((sv > 0.7).sum()))
                 R = Wa - Q[m] @ (Q[m].T @ Wa)
                 U8, S8, _ = torch.linalg.svd((R.cpu()), full_matrices=False)
@@ -218,8 +217,7 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
                 res[f"{site}_extra_kl_raw"] = swap_kl(H, Epad0, emask0, ro, vs_base=True)
             else:
                 res[f"{site}_extra_kl_raw"] = np.zeros(Mn)
-            # At resid_post: the same interchange with the length restored, and the relation of the first additional
-            # direction to log rms(h_post).
+            # At resid_post: the same interchange with the length restored.
             if site == "post":
                 kmaxE = max((0 if E is None else E.shape[1]) for E in Elist)
                 if kmaxE:
@@ -231,20 +229,9 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
                             emask[m, :E.shape[1]] = 1.0
                     res["post_extra_kl"] = swap_kl(H, Epad, emask, ro, vs_base=True)
                     res["post_extra_kl_normfix"] = swap_kl(H, Epad, emask, ro, normfix=True, vs_base=True)
-                    co = torch.einsum("mnd,mdk->mnk", H, Epad)
-                    r2s = []
-                    for m, E in enumerate(Elist):
-                        if E is None:
-                            r2s.append(np.nan); continue
-                        c = co[m][:, 0]
-                        lr = 0.5 * torch.log(H[m].pow(2).mean(-1) + 1e-12)
-                        cc = torch.corrcoef(torch.stack([c, lr]))[0, 1]
-                        r2s.append(float(cc ** 2))
-                    res["post_extra_r2"] = np.array(r2s)
                 else:
                     res["post_extra_kl"] = np.zeros(Mn)
                     res["post_extra_kl_normfix"] = np.zeros(Mn)
-                    res["post_extra_r2"] = np.full(Mn, np.nan)
 
     os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, f"boundless_das_v{d_vocab}_{n_layers}l_h{n_heads}.npz")
@@ -255,10 +242,9 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
               f"derived {np.median(res[f'{site}_kl_derived']):.2e} | "
               f"extra {np.median(res[f'{site}_n_extra']):.1f}", flush=True)
     if "post_extra_kl" in res:
-        ok = ~np.isnan(res["post_extra_r2"])
+        ok = res["post_n_extra"] > 0
         print(f"  post extra: swap KL {np.nanmedian(res['post_extra_kl']):.2e} "
               f"normfix {np.nanmedian(res['post_extra_kl_normfix']):.2e} "
-              f"r2(len) {np.nanmedian(res['post_extra_r2']):.2f} "
               f"(models with extra: {ok.sum()}/{len(ok)})", flush=True)
     print(f"wrote {out}", flush=True)
 
@@ -266,5 +252,5 @@ def main(d_vocab, n_layers, n_heads, ckpt_dir, out_dir):
 if __name__ == "__main__":
     dv, nl, nh = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
     ckpt = sys.argv[4] if len(sys.argv) > 4 else "results/train/free"
-    outd = sys.argv[5] if len(sys.argv) > 5 else "results/boundless_das/free"
+    outd = sys.argv[5] if len(sys.argv) > 5 else "results/boundless_das/" + os.path.basename(os.path.normpath(ckpt))
     main(dv, nl, nh, ckpt, outd)

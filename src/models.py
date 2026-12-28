@@ -2,10 +2,10 @@
 
 Paper section: Appendix C (Architecture).
 
-Claim: In the paper's words, "All models are pre-norm transformers with residual stream dimension d_model = 128, MLP
-hidden dimension d_mlp = 512, GELU as the MLP non-linear activation function, RMSNorm as the normalization function,
-rotary position embeddings, and a context length of 128 tokens. Each attention head has dimension d_model/H, where H
-is the number of heads."
+Claim: None. The module implements the architecture that Appendix C describes. That is, the models are pre-norm
+transformers with residual stream dimension d_model = 128, MLP hidden dimension d_mlp = 512, GELU as the non-linear
+activation function of the MLPs, RMSNorm as the normalization function, rotary position embeddings, and a context
+length of 128 tokens. Each attention head has dimension d_model/H, where H is the number of heads.
 
 Experiment: This module runs no experiment. The training script takes each model's initial weights from make_model.
 

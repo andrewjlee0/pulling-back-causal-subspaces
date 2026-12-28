@@ -12,8 +12,8 @@
 # experiments/boundless_das/run_boundless_das.py, and experiments/boundless_das/run_length_rescaling.py. For the
 # group of Figure 2 (d_vocab 4, four layers, four heads), experiments/gauge/run_gauge_geometry.py.
 #
-# Saved Outputs: results/gauge_usage/<variant>/gauge_usage_v<d_vocab>_<L>l_h<H>.npz, the same pattern for
-# boundless_das and length_rescaling, and results/gauge_geometry/<variant>/gauge_geometry_v4_4l_h4.npz, read by
+# Saved Outputs: results/gauge_usage/<variant>/gauge_usage_v<d_vocab>_<L>l_h<H>.npz, the same pattern for boundless_das
+# and length_rescaling, and results/gauge_geometry/<variant>/gauge_geometry_v4_4l_h4.npz, read by
 # notebooks/04_gauge_boundless_das.ipynb.
 #
 # How the script works: It loops over the variants (override with VARIANTS="..."), the vocabulary sizes including
@@ -33,9 +33,11 @@ for VARIANT in $VARIANTS; do
                 python experiments/gauge/run_gauge_usage.py "$DV" "$L" "$H" "$CKPT" "results/gauge_usage/$VARIANT"
                 python experiments/boundless_das/run_boundless_das.py "$DV" "$L" "$H" "$CKPT" "results/boundless_das/$VARIANT"
                 python experiments/boundless_das/run_length_rescaling.py "$DV" "$L" "$H" "$CKPT" "results/length_rescaling/$VARIANT"
+                # The group of Figure 2.
+                if [ "$DV $L $H" = "4 4 4" ]; then
+                    python experiments/gauge/run_gauge_geometry.py 4 4 4 "$CKPT" "results/gauge_geometry/$VARIANT"
+                fi
             done
         done
     done
-    # The group of Figure 2.
-    python experiments/gauge/run_gauge_geometry.py 4 4 4 "$CKPT" "results/gauge_geometry/$VARIANT"
 done

@@ -24,19 +24,21 @@ best_val, and best_gap (best_val minus opt_nll).
 How the code works: The defaults are the paper's settings. The models are stacked along a leading axis
 (src/stacked.py). The loss is the sum of the models' own mean losses, so each model receives the gradient of its own
 loss, and AdamW acts elementwise, so each model trains as it would alone. Micro-batches over the model axis bound the
-memory. Each process has one sampler on the GPU, and each model receives its own sequences. A model stops when its
-held-out loss has failed to improve on its best value by more than 1e-5 for four evaluations in a row, and its best
-weights are written then. Models whose .json file already exists are skipped. Environment variables override the
-settings: PULLBACK_STEPS, PULLBACK_BATCH, PULLBACK_LRMIN, PULLBACK_SEEDS (as lo:hi), PULLBACK_PROCS,
-PULLBACK_EARLYSTOP, PULLBACK_PATIENCE, PULLBACK_MIN_DELTA, PULLBACK_FROZEN_READOUT, and PULLBACK_RMS_PENALTY, and for
-memory and speed PULLBACK_CHUNK, PULLBACK_MICRO_MULT, PULLBACK_ML_CAP, PULLBACK_BF16, PULLBACK_COMPACT, and
-PULLBACK_COMPILE. Usage: python experiments/training/train_models.py <d_vocab> <n_layers> <n_heads> [outdir]
-[seed_lo:seed_hi], where d_vocab is the vocabulary size (the observable symbols and the BOS token).
+memory. Each process has one sampler on the GPU, with a seed that depends on the process, the number of layers, and
+the number of heads, and each model receives its own sequences. A model stops when its held-out loss has failed to
+improve on its best value by more than 1e-5 for four evaluations in a row, and its best weights are written then.
+Models whose .json file already exists are skipped. Environment variables override the settings: PULLBACK_STEPS,
+PULLBACK_BATCH, PULLBACK_LRMIN, PULLBACK_SEEDS (as lo:hi), PULLBACK_PROCS, PULLBACK_EARLYSTOP, PULLBACK_PATIENCE,
+PULLBACK_MIN_DELTA, PULLBACK_FROZEN_READOUT, and PULLBACK_RMS_PENALTY, and for memory and speed PULLBACK_CHUNK,
+PULLBACK_MICRO_MULT, PULLBACK_ML_CAP, PULLBACK_BF16, PULLBACK_COMPACT, and PULLBACK_COMPILE. Usage: python
+experiments/training/train_models.py <d_vocab> <n_layers> <n_heads> [outdir] [seed_lo:seed_hi], where d_vocab is the
+vocabulary size (the observable symbols and the BOS token).
 """
 import json
 import math
 import os
 import sys
+import zlib
 
 import numpy as np
 import torch
@@ -96,6 +98,12 @@ def main(d_vocab, n_layers, n_heads, outdir, seeds=None):
     V = d_vocab - 1
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     torch.set_float32_matmul_precision("high")
+    # The attention of the one-head models is computed with PyTorch's exact kernel.
+    if n_heads == 1:
+        torch.backends.cuda.enable_mem_efficient_sdp(False)
+        torch.backends.cuda.enable_flash_sdp(False)
+        if hasattr(torch.backends.cuda, "enable_cudnn_sdp"):
+            torch.backends.cuda.enable_cudnn_sdp(False)
     os.makedirs(outdir, exist_ok=True)
 
     # One job per process of this vocabulary size and seed. Finished models are skipped.
@@ -144,7 +152,7 @@ def main(d_vocab, n_layers, n_heads, outdir, seeds=None):
         spec = jobs[idxs[0]]["spec"]
         M, pi, eta = spec["M"], spec["pi"], spec["eta"]
         is_hmm = bool(np.all(M >= -1e-12))
-        sd = 99000 + (abs(hash(name)) % 10000)
+        sd = 99000 + zlib.crc32(f"{name}_{n_layers}l_h{n_heads}".encode()) % 10000
         samplers[name] = (GpuHmmSampler(M, pi, dev, seed=sd) if is_hmm
                           else GpuGhmmSampler(M, pi, eta, dev, seed=sd))
         rng = np.random.default_rng(555)
