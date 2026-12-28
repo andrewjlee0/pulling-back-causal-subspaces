@@ -1,4 +1,4 @@
-# Pulling Back Causal Subspaces Through A Transformer
+# Pulling back causal subspaces through a transformer
 
 [![NeurIPS 2026](.github/badges/neurips2026.svg)](https://neurips.cc/)
 
@@ -159,7 +159,7 @@ Below is a list of the figures that each notebook generates.
 
 ```bibtex
 @inproceedings{lee2026pulling,
-  title     = {Pulling Back Causal Subspaces Through A Transformer},
+  title     = {Pulling back causal subspaces through a transformer},
   author    = {Lee, Jun and Mazioud, Selma and Urdshals, Jasmina and Riechers, Paul M. and Shai, Adam and Ray, Kyle J.},
   booktitle = {NeurIPS 2026 Workshop: InterpScience},
   year      = {2026}
